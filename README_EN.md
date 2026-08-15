@@ -180,6 +180,9 @@ A: Check if the Mihomo core supports the protocols in your subscription config. 
 **Q: Will this conflict with Mihomo Party / Clash for Windows?**
 A: If the port is already in use (GUI running), the script only sets system proxy without starting a new process.
 
+**Q: No proxy running, but curl/pnpm/pip fails with `ECONNREFUSED` or hangs?**
+A: This is caused by stale `HTTP_PROXY`/`HTTPS_PROXY` environment variables pointing to a dead proxy port. Run `.\proxy.ps1 disable` or `.\proxy-guard.ps1 now` to clean up; `status` now warns about this too.
+
 ## Technical Notes
 
 - **Proxy Port**: Default 7890 (HTTP/SOCKS5 mixed port)

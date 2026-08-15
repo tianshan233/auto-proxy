@@ -179,6 +179,9 @@ A: 检查 Mihomo 核心是否支持订阅配置中的协议类型。可手动运
 **Q: 会和 Mihomo Party / Clash for Windows 冲突吗？**
 A: 如果检测到端口已被占用（GUI 已在运行），脚本只设置系统代理，不会启动新进程。
 
+**Q: 没开代理，但 curl/pnpm/pip 报 `ECONNREFUSED` 或一直卡住？**
+A: 这是「代理软件已关，但 `HTTP_PROXY`/`HTTPS_PROXY` 环境变量还残留」导致的。运行 `.\proxy.ps1 disable` 或 `.\proxy-guard.ps1 now` 立即清理；`status` 命令也会直接提示这种残留。
+
 ## 技术说明
 
 - **代理端口**: 默认 7890（HTTP/SOCKS5 混合端口）

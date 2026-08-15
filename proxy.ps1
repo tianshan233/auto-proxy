@@ -86,16 +86,19 @@ function Enable-Proxy {
     # Current process environment
     $env:HTTP_PROXY = "http://${proxyServer}"
     $env:HTTPS_PROXY = "http://${proxyServer}"
+    $env:ALL_PROXY = "http://${proxyServer}"
     $env:NO_PROXY = "localhost,127.0.0.1,.local"
 
     # Persistent user environment (for new shells)
     [Environment]::SetEnvironmentVariable("HTTP_PROXY", "http://${proxyServer}", "User")
     [Environment]::SetEnvironmentVariable("HTTPS_PROXY", "http://${proxyServer}", "User")
+    [Environment]::SetEnvironmentVariable("ALL_PROXY", "http://${proxyServer}", "User")
     [Environment]::SetEnvironmentVariable("NO_PROXY", "localhost,127.0.0.1,.local", "User")
 
     Write-Status "Proxy enabled -> http://${proxyServer}"
     Write-Host "  HTTP_PROXY=http://${proxyServer}"
     Write-Host "  HTTPS_PROXY=http://${proxyServer}"
+    Write-Host "  ALL_PROXY=http://${proxyServer}"
 }
 
 function Disable-Proxy {
@@ -113,10 +116,12 @@ function Disable-Proxy {
     # Clear environment variables
     Remove-Item Env:\HTTP_PROXY -ErrorAction SilentlyContinue
     Remove-Item Env:\HTTPS_PROXY -ErrorAction SilentlyContinue
+    Remove-Item Env:\ALL_PROXY -ErrorAction SilentlyContinue
     Remove-Item Env:\NO_PROXY -ErrorAction SilentlyContinue
 
     [Environment]::SetEnvironmentVariable("HTTP_PROXY", $null, "User")
     [Environment]::SetEnvironmentVariable("HTTPS_PROXY", $null, "User")
+    [Environment]::SetEnvironmentVariable("ALL_PROXY", $null, "User")
     [Environment]::SetEnvironmentVariable("NO_PROXY", $null, "User")
 
     Write-Status "Proxy disabled"
@@ -146,10 +151,12 @@ function Show-Status {
     # Port connectivity test
     Write-Host ""
     Write-Host "Port ${proxyPort} check:"
+    $portAlive = $false
     try {
         $conn = [System.Net.Sockets.TcpClient]::new()
         $task = $conn.ConnectAsync($proxyHost, $proxyPort)
         if ($task.Wait(2000) -and $conn.Connected) {
+            $portAlive = $true
             Write-Host "  ${proxyHost}:${proxyPort} - Connected (proxy running)" -ForegroundColor Green
             $conn.Close()
         }
@@ -159,6 +166,15 @@ function Show-Status {
     }
     catch {
         Write-Host "  ${proxyHost}:${proxyPort} - Not reachable" -ForegroundColor Red
+    }
+
+    # Warn about stale env vars (the classic "ECONNREFUSED with no proxy running" case)
+    $httpUser = [Environment]::GetEnvironmentVariable("HTTP_PROXY", "User")
+    $httpsUser = [Environment]::GetEnvironmentVariable("HTTPS_PROXY", "User")
+    if ((-not [string]::IsNullOrEmpty($httpUser) -or -not [string]::IsNullOrEmpty($httpsUser)) -and -not $portAlive) {
+        Write-Host ""
+        Write-Host "WARNING: proxy env vars are set but the proxy port is not reachable." -ForegroundColor Yellow
+        Write-Host "         Run '.\proxy.ps1 disable' to clear stale proxy env vars." -ForegroundColor Yellow
     }
 }
 

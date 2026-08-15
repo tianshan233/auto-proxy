@@ -27,14 +27,11 @@ param(
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $proxyScript = Join-Path $scriptDir "proxy.ps1"
 
-# Known proxy process names (case-insensitive partial match)
+# Known proxy process name patterns (case-insensitive wildcard match)
 $proxyProcessNames = @(
-    "FlClashCore",
-    "mihomo",
-    "mihomo-windows",
-    "Clash",
-    "clash-verge",
-    "ClashVerge"
+    "FlClash*",
+    "mihomo*",
+    "Clash*"
 )
 
 $regPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings"
@@ -108,6 +105,13 @@ function Is-SystemProxyEnabled {
     return ($val -eq 1)
 }
 
+function Is-ProxyEnvSet {
+    $http = [Environment]::GetEnvironmentVariable("HTTP_PROXY", "User")
+    $https = [Environment]::GetEnvironmentVariable("HTTPS_PROXY", "User")
+    $all = [Environment]::GetEnvironmentVariable("ALL_PROXY", "User")
+    return (-not [string]::IsNullOrEmpty($http) -or -not [string]::IsNullOrEmpty($https) -or -not [string]::IsNullOrEmpty($all))
+}
+
 function Cleanup-Proxy {
     <#
     .SYNOPSIS
@@ -123,9 +127,11 @@ function Cleanup-Proxy {
     Remove-Item Env:\HTTP_PROXY -ErrorAction SilentlyContinue
     Remove-Item Env:\HTTPS_PROXY -ErrorAction SilentlyContinue
     Remove-Item Env:\NO_PROXY -ErrorAction SilentlyContinue
+    Remove-Item Env:\ALL_PROXY -ErrorAction SilentlyContinue
     [Environment]::SetEnvironmentVariable("HTTP_PROXY", $null, "User")
     [Environment]::SetEnvironmentVariable("HTTPS_PROXY", $null, "User")
     [Environment]::SetEnvironmentVariable("NO_PROXY", $null, "User")
+    [Environment]::SetEnvironmentVariable("ALL_PROXY", $null, "User")
 
     Write-Guard "Proxy settings cleaned. You can now browse normally!" "Green"
 }
@@ -165,10 +171,13 @@ switch ($Action) {
         # Find initial proxy processes
         $pids = Get-ProxyPIDs
         if ($pids.Count -eq 0) {
-            Write-Guard "No proxy software detected. If proxy is stuck, run: proxy-guard.ps1 now" "Yellow"
-            if (Is-SystemProxyEnabled) {
-                Write-Guard "WARNING: System proxy is ON but no proxy process running! This causes no-internet!"
+            Write-Guard "No proxy software detected." "Yellow"
+            if ((Is-SystemProxyEnabled) -or (Is-ProxyEnvSet)) {
+                Write-Guard "WARNING: stale proxy settings detected (system proxy ON or proxy env vars set) but no proxy process running!" "Yellow"
                 Cleanup-Proxy
+            }
+            else {
+                Write-Guard "Proxy is fully off, nothing to clean." "Green"
             }
             exit 0
         }
@@ -178,7 +187,6 @@ switch ($Action) {
         Write-Host ""
 
         # Main monitoring loop
-        $wasEnabled = $false
         while ($true) {
             $alive = @()
             foreach ($pid in $pids) {
@@ -194,14 +202,13 @@ switch ($Action) {
                 Write-Host ""
                 Write-Guard "All proxy processes have exited!" "Yellow"
 
-                # Check if system proxy is still ON
-                if (Is-SystemProxyEnabled) {
-                    $wasEnabled = $true
-                    Write-Guard "System proxy was left ON with no proxy running — cleaning up..." "Yellow"
+                # Clean up if system proxy is still ON or env vars are stale
+                if ((Is-SystemProxyEnabled) -or (Is-ProxyEnvSet)) {
+                    Write-Guard "Stale proxy settings detected with no proxy running — cleaning up..." "Yellow"
                     Cleanup-Proxy
                 }
                 else {
-                    Write-Guard "System proxy is already OFF, no cleanup needed." "Green"
+                    Write-Guard "Proxy settings already clean, no cleanup needed." "Green"
                 }
 
                 Write-Guard "Guard exiting. Safe browsing!" "Green"
