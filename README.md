@@ -207,4 +207,4 @@ A: 这是「代理软件已关，但 `HTTP_PROXY`/`HTTPS_PROXY` 环境变量还�
 
 ## License
 
-MIT
+[MITNC-1.1](LICENSE)（`LicenseRef-MITNC-1.1`，MIT + No Capture License，Source-Available，非 OSI 开源）© 2026 Tianshan (tianshan233)

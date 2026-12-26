@@ -208,4 +208,4 @@ Co-authored with **Vanilla (OpenCode AI Agent)**.
 
 ## License
 
-MIT
+[MITNC-1.1](LICENSE) (`LicenseRef-MITNC-1.1`, MIT + No Capture License, Source-Available — Not OSI Open Source) © 2026 Tianshan (tianshan233)
